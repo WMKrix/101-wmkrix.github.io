@@ -1,1 +1,66 @@
-cc
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071b18">
+  <title>Сто одно · WMKRIX GAMES</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><span class="monogram">W</span><div><b>WMKRIX GAMES</b><small>PRIVATE CARD CLUB</small></div></div>
+    <span id="connection" class="connection" data-status="off">Не подключено</span>
+  </header>
+  <main>
+    <section id="menu" class="panel entry">
+      <p class="eyebrow">PRIVATE CARD CLUB · 02</p>
+      <div class="suits" aria-hidden="true">♠ <span>♥ ♦</span> ♣</div>
+      <h1>Сто одно<span class="gold">.</span></h1>
+      <p class="muted">Один стол. Свои люди. Настоящая игра.</p>
+      <label for="nickname">Ваш никнейм</label>
+      <input id="nickname" maxlength="24" placeholder="Картёжник" autocomplete="nickname">
+      <button id="create" class="primary">Создать комнату ↗</button>
+      <div class="separator">или присоединиться</div>
+      <form id="joinForm">
+        <label for="roomInput">Код комнаты</label>
+        <div class="inline"><input id="roomInput" maxlength="4" placeholder="XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button id="join" type="submit">Войти →</button></div>
+      </form>
+      <p class="fine">2–4 игрока · 36 карт · Без регистрации</p>
+    </section>
+    <section id="lobby" class="panel lobby" hidden>
+      <div class="section-head"><div><p class="eyebrow">PRIVATE ROOM</p><h2>Комната ожидания</h2></div><button data-leave class="icon-btn" aria-label="Выйти">×</button></div>
+      <div class="invite"><span class="eyebrow">КОД КОМНАТЫ</span><strong id="roomCode">----</strong><button id="copy">⧉ Скопировать ссылку-приглашение</button></div>
+      <div class="section-head"><h3>Игроки</h3><span id="playerCount" class="muted">0 / 4</span></div>
+      <ul id="players" class="roster"></ul>
+      <h3>Настройки партии</h3>
+      <label for="startCards">Карт при раздаче</label>
+      <select id="startCards" disabled><option value="4">4 карты</option><option value="5">5 карт</option></select>
+      <button id="start" class="primary" disabled>Начать игру →</button>
+      <p id="lobbyHint" class="fine" aria-live="polite"></p>
+    </section>
+    <section id="game" class="game" hidden>
+      <div class="section-head game-head"><div><p class="eyebrow">WMKRIX TABLE · <span id="tableCode"></span></p><h2 id="roundTitle">Раунд 1</h2></div><button data-leave class="icon-btn" aria-label="Выйти">×</button></div>
+      <div class="scoreboard panel"><div class="section-head"><h3>Табло счёта</h3><span class="fine">Лимит 101</span></div><div id="scoreRows" class="score-rows"></div></div>
+      <div class="felt">
+        <div class="watermark" aria-hidden="true">WMKRIX GAMES<small>PRIVATE CARD CLUB</small></div>
+        <div id="turnLabel" class="turn-label" aria-live="polite"></div>
+        <div id="opponents" class="opponents"></div>
+        <div class="table-center">
+          <div class="pile"><button id="deck" class="card back" aria-label="Взять карту"><span>W</span></button><small id="deckCount">Колода</small></div>
+          <div class="pile"><div id="discard" class="discard" aria-label="Верхняя карта"></div><small id="discardCount">Сброс</small></div>
+        </div>
+        <div id="orderedSuit" class="ordered" hidden></div>
+        <div id="suitPicker" class="suit-picker" hidden><p>Закажите масть</p><div><button data-suit="S">♠ Пики</button><button data-suit="H" class="red">♥ Черви</button><button data-suit="D" class="red">♦ Бубны</button><button data-suit="C">♣ Трефы</button></div></div>
+        <p id="tableHint" class="table-hint" aria-live="polite"></p>
+      </div>
+      <div class="hand-panel panel"><div class="section-head"><h3>Ваша рука <span id="handCount" class="muted"></span></h3><button id="pass" hidden>Пас →</button></div><div id="hand" class="hand"></div><p id="handHint" class="fine"></p></div>
+      <button id="forfeit" hidden>Исключить отключённых игроков</button>
+    </section>
+  </main>
+  <footer>WMKRIX GAMES <span>✦</span> PLAY WITH FRIENDS</footer>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="result" class="panel result"><p id="resultKicker" class="eyebrow"></p><div class="result-star">✦</div><h2 id="resultTitle"></h2><p id="resultText" class="muted"></p><div id="resultRows" class="score-rows"></div><p id="resultNotice" class="gold" aria-live="polite"></p><button id="next" class="primary"></button><button data-leave>Выйти из комнаты</button></dialog>
+</body>
+</html>
