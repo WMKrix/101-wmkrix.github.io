@@ -91,33 +91,14 @@ function commit(next){next.owner=me;next.rev=(state?.rev||0)+1;state=next;pendin
 function apply(name,a,rev){if(!isHost()||!state||!members.includes(name))return;if(rev!==state.rev){publish();return;}const next=reduce(state,name,a,members);if(next)commit(next);else{send({type:'101/error',from:me,to:name,rev:state.rev});if(name===me)toast('Действие сейчас недоступно.');}}
 function act(a){if(!connected()||pending||!state)return;if(isHost()){apply(me,a,state.rev);return;}pending=true;if(!send({type:'101/action',from:me,rev:state.rev,action:a})){pending=false;toast('Нет соединения.');return;}clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{pending=false;send({type:'101/sync',from:me});render();toast('Ожидание ответа хоста.');},2500);render();}
 function names(list){return Array.isArray(list)?[...new Set(list.map(x=>typeof x==='string'?x:x?.name).filter(x=>typeof x==='string'&&x))]:[];}
-function reconcile(){
-  if(!me)me=nick;
-  if(!members.includes(me))members=[me,...members];
-  if(!host)host=members[0]||me;
-  ready=true;joining=false;clearTimeout(timeout);retries=0;
-  status('Подключено','on');
-  if(isHost()){
-    if(!state)commit(lobby(me));
-    else if(state.owner!==me)commit(clone(state));
-    else publish();
-  }else{
-    send({type:'101/sync',from:me});
-  }
-  render();
-}
+function reconcile(){if(!me||!host||!members.includes(me))return;ready=true;joining=false;clearTimeout(timeout);retries=0;status('Подключено','on');if(isHost()){if(!state)commit(lobby(me));else if(state.owner!==me)commit(clone(state));else publish();}else send({type:'101/sync',from:me});render();}
 function validState(s){return s&&typeof s.owner==='string'&&Number.isSafeInteger(s.rev)&&s.rev>=0&&['lobby','play','round','end'].includes(s.phase)&&[4,5].includes(s.cards)&&Array.isArray(s.seats)&&Array.isArray(s.deck)&&Array.isArray(s.discard)&&s.seats.every(p=>typeof p.name==='string'&&Array.isArray(p.hand)&&Number.isFinite(p.score));}
 function receive(raw){
   let m;try{m=JSON.parse(raw);}catch{return;}if(!m||typeof m!=='object')return;
+  // Some relay implementations wrap the broadcast payload.
   if(m.type==='broadcast'){const envelope=m;try{m=typeof m.data==='string'?JSON.parse(m.data):m.data||m.message;}catch{return;}if(!m||typeof m!=='object')return;if(typeof envelope.sender==='string'&&envelope.sender!==m.from)return;}
   if(m.type==='welcome'&&typeof m.yourName==='string'){me=m.yourName;nick=me;saveNick(me);reconcile();return;}
-  if(m.type==='system'){
-    const list=names(m.players);
-    if(list.length)members=list;
-    host=(typeof m.host==='string'&&m.host)?m.host:(m.host?.name||members[0]||me||nick);
-    reconcile();
-    return;
-  }
+  if(m.type==='system'){members=names(m.players);host=typeof m.host==='string'?m.host:m.host?.name||'';reconcile();return;}
   if(m.type==='pong')return;
   if(!ready)return;
   if(m.type==='101/sync'&&isHost()&&members.includes(m.from)){publish();return;}
