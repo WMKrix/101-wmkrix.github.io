@@ -64,22 +64,28 @@ function reduce(state,name,action,online){
   if(a.kind==='rematch'&&host&&s.phase==='end'&&online.length>=2&&online.length<=4){begin(s,online);return s;}
   if(a.kind==='forfeit'&&host&&['play','round'].includes(s.phase))return forfeit(s,online)?s:null;
   if(active(s).some(x=>!online.includes(x.name)))return null;
-  if(a.kind==='next'&&host&&s.phase==='round'&&active(s).length>=2){deal(s,s.last.winner);return s;}
+  if(a.kind==='next'&&host&&s.phase==='round'&&active(s).length>=2){deal(s,s.last?.winner);return s;}
   if(s.phase!=='play'||s.turn!==name||!p||p.out)return null;
   if(a.kind==='play'&&typeof a.card==='string'&&legal(s,name,a.card)){play(s,p,a.card);return s;}
   if(a.kind==='draw'&&canDraw(s,name)){draw(s,p);return s;}
   if(a.kind==='pass'&&s.mode==='drawn'){s.note=name+' пасует.';advance(s);return s;}
-  if(a.kind==='suit'&&s.mode==='queen'&&Object.hasOwn(SUITS,a.suit)){s.ordered=a.suit;complete(s,p,topCard(s));return s;}
+  if(a.kind==='suit'&&s.mode==='queen'&&typeof a.suit==='string'&&Object.prototype.hasOwnProperty.call(SUITS,a.suit)){s.ordered=a.suit;complete(s,p,topCard(s));return s;}
   return null;
 }
 
 // Transport: the Worker relays messages; the host commits every transition.
 const BASE='https://durak-worker.wmkrix2.workers.dev';
+const ROOM_CODE=/^[A-Z0-9]{4}$/;
+const SESSION_KEY=code=>'wmkrix101.session.'+code;
+function sessionFor(code){
+  try{let value=sessionStorage.getItem(SESSION_KEY(code));if(!/^[a-f0-9]{32}$/.test(value||'')){value=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');sessionStorage.setItem(SESSION_KEY(code),value);}return value;}catch{return '';}
+}
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x;};
 let socket=null,room='',nick='',me='',host='',members=[],state=null,ready=false,joining=false,manual=false;
 let heartbeat=0,retry=0,timeout=0,retries=0,pending=false,pendingTimer=0,toastTimer=0;
 let drawnKey='',handKey='',noticeKey='';
+let sessionToken='',protocol=0,lastPong=0,networkHint='';
 const isHost=()=>!!me&&me===host;
 const connected=()=>ready&&socket?.readyState===WebSocket.OPEN;
 const offline=()=>state?active(state).filter(p=>!members.includes(p.name)):[];
@@ -90,39 +96,100 @@ function publish(){if(isHost()&&state)send({type:'101/state',from:me,state});}
 function commit(next){next.owner=me;next.rev=(state?.rev||0)+1;state=next;pending=false;publish();render();}
 function apply(name,a,rev){if(!isHost()||!state||!members.includes(name))return;if(rev!==state.rev){publish();return;}const next=reduce(state,name,a,members);if(next)commit(next);else{send({type:'101/error',from:me,to:name,rev:state.rev});if(name===me)toast('Действие сейчас недоступно.');}}
 function act(a){if(!connected()||pending||!state)return;if(isHost()){apply(me,a,state.rev);return;}pending=true;if(!send({type:'101/action',from:me,rev:state.rev,action:a})){pending=false;toast('Нет соединения.');return;}clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{pending=false;send({type:'101/sync',from:me});render();toast('Ожидание ответа хоста.');},2500);render();}
-function names(list){return Array.isArray(list)?[...new Set(list.map(x=>typeof x==='string'?x:x?.name).filter(x=>typeof x==='string'&&x))]:[];}
-function reconcile(){if(!me||!host||!members.includes(me))return;ready=true;joining=false;clearTimeout(timeout);retries=0;status('Подключено','on');if(isHost()){if(!state)commit(lobby(me));else if(state.owner!==me)commit(clone(state));else publish();}else send({type:'101/sync',from:me});render();}
-function validState(s){return s&&typeof s.owner==='string'&&Number.isSafeInteger(s.rev)&&s.rev>=0&&['lobby','play','round','end'].includes(s.phase)&&[4,5].includes(s.cards)&&Array.isArray(s.seats)&&Array.isArray(s.deck)&&Array.isArray(s.discard)&&s.seats.every(p=>typeof p.name==='string'&&Array.isArray(p.hand)&&Number.isFinite(p.score));}
+function names(list){return Array.isArray(list)?list.map(x=>typeof x==='string'?x:x?.name).filter(x=>typeof x==='string'&&x):[];}
+function reconcile(){
+  if(!me||!host||!members.includes(me))return;
+  ready=true;joining=false;clearTimeout(timeout);retries=0;networkHint='';status('Подключено','on');
+  if(isHost()){
+    if(!state)commit(lobby(me));else if(state.owner!==me)commit(clone(state));else publish();
+  }else send({type:'101/sync',from:me});
+  render();
+}
+const CARD_ID=/^[SHDC](?:6|7|8|9|10|J|Q|K|A)$/;
+function validState(s){
+  if(!s||typeof s.owner!=='string'||!Number.isSafeInteger(s.rev)||s.rev<0||!['lobby','play','round','end'].includes(s.phase)||![4,5].includes(s.cards)||!Number.isSafeInteger(s.round)||s.round<0||!['normal','drawn','eight','queen'].includes(s.mode)||!(s.ordered===null||Object.prototype.hasOwnProperty.call(SUITS,s.ordered))||!Array.isArray(s.seats)||!Array.isArray(s.deck)||!Array.isArray(s.discard)||s.seats.length>4)return false;
+  if(!s.seats.every(p=>p&&typeof p.name==='string'&&Array.isArray(p.hand)&&Number.isSafeInteger(p.score)&&typeof p.out==='boolean')||new Set(s.seats.map(p=>p.name)).size!==s.seats.length)return false;
+  const cards=[...s.deck,...s.discard,...s.seats.flatMap(p=>p.hand)];
+  if(!cards.every(c=>typeof c==='string'&&CARD_ID.test(c))||new Set(cards).size!==cards.length)return false;
+  if(s.phase==='lobby')return s.seats.length===0&&cards.length===0;
+  if(cards.length!==36||!s.discard.length||s.seats.length<2)return false;
+  if(s.phase==='play'&&(!active(s).some(p=>p.name===s.turn)||active(s).length<2))return false;
+  if(s.phase==='round'&&(!s.last||!s.seats.some(p=>p.name===s.last.winner)||!Array.isArray(s.last.changes)))return false;
+  if(s.last&&(!Array.isArray(s.last.changes)||!s.last.changes.every(x=>x&&typeof x.name==='string'&&Number.isSafeInteger(x.delta))))return false;
+  return true;
+}
 function receive(raw){
-  let m;try{m=JSON.parse(raw);}catch{return;}if(!m||typeof m!=='object')return;
-  // Some relay implementations wrap the broadcast payload.
-  if(m.type==='broadcast'){const envelope=m;try{m=typeof m.data==='string'?JSON.parse(m.data):m.data||m.message;}catch{return;}if(!m||typeof m!=='object')return;if(typeof envelope.sender==='string'&&envelope.sender!==m.from)return;}
-  if(m.type==='welcome'&&typeof m.yourName==='string'){me=m.yourName;nick=me;saveNick(me);reconcile();return;}
-  if(m.type==='system'){members=names(m.players);host=typeof m.host==='string'?m.host:m.host?.name||'';reconcile();return;}
-  if(m.type==='pong')return;
+  let m;try{m=JSON.parse(raw);}catch{return;}if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.type!=='string')return;
+  let sender=typeof m.sender==='string'?m.sender:null;
+  if(m.type==='broadcast'){
+    const envelope=m;try{m=typeof m.data==='string'?JSON.parse(m.data):m.data||m.message;}catch{return;}
+    if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.type!=='string')return;
+    sender=typeof envelope.sender==='string'?envelope.sender:(typeof m.sender==='string'?m.sender:null);
+  }
+  // A real relay stamps sender. A peer must never impersonate a server event.
+  if(sender&&['welcome','system','pong'].includes(m.type))return;
+  if(sender&&m.type.startsWith('101/')&&m.from!==sender)return;
+  if(m.type==='welcome'&&typeof m.yourName==='string'){
+    protocol=Math.max(protocol,Number(m.protocol)||1);lastPong=Date.now();me=m.yourName;nick=me;saveNick(me);$('nickname').value=me;reconcile();return;
+  }
+  if(m.type==='system'&&Array.isArray(m.players)){
+    const list=names(m.players),explicitHost=typeof m.host==='string'?m.host:m.host?.name||'';
+    if(!list.length)return;
+    if(new Set(list).size!==list.length){
+      // The original Worker allows duplicate names. The newcomer must choose another name.
+      if(!ready){leave();toast('Никнейм уже занят. Введите другой никнейм и войдите снова.');}return;
+    }
+    members=list;host=explicitHost||list[0];
+    if(!me&& !explicitHost && list.includes(nick)){protocol=0;me=nick;}
+    if(Number(m.protocol)>=2){protocol=2;lastPong=Date.now();}
+    reconcile();return;
+  }
+  if(m.type==='pong'){lastPong=Date.now();return;}
   if(!ready)return;
   if(m.type==='101/sync'&&isHost()&&members.includes(m.from)){publish();return;}
   if(m.type==='101/action'){apply(m.from,m.action,m.rev);return;}
-  if(m.type==='101/state'&&!isHost()&&m.from===host&&validState(m.state)&&m.state.owner===host){if(state&&state.owner===host&&m.state.rev<state.rev)return;state=m.state;pending=false;clearTimeout(pendingTimer);render();return;}
+  if(m.type==='101/state'&&!isHost()&&m.from===host&&validState(m.state)&&m.state.owner===host){
+    if(state&&state.owner===host&&m.state.rev<state.rev)return;
+    state=m.state;pending=false;clearTimeout(pendingTimer);render();return;
+  }
   if(m.type==='101/error'&&m.from===host&&m.to===me){pending=false;clearTimeout(pendingTimer);render();toast('Ход отклонён хостом.');}
 }
 function saveNick(value){try{localStorage.setItem('wmkrix101.nick',value);}catch{}}
 function setURL(code){const u=new URL(location.href);if(code)u.searchParams.set('room',code);else u.searchParams.delete('room');history.replaceState(null,'',u);}
 function clearNetwork(){clearInterval(heartbeat);clearTimeout(retry);clearTimeout(timeout);clearTimeout(pendingTimer);pending=false;}
 function connect(){
-  clearNetwork();ready=false;joining=true;me='';host='';members=[];status(retries?'Переподключение…':'Подключение…','wait');render();
-  const url=new URL(BASE.replace('https:','wss:')+'/ws');url.searchParams.set('room',room);url.searchParams.set('name',nick);
-  let ws;try{ws=new WebSocket(url);}catch{joining=false;toast('Не удалось открыть WebSocket.');render();return;}socket=ws;
-  ws.onopen=()=>{if(socket!==ws)return;heartbeat=setInterval(()=>send({type:'ping'}),25000);};
+  clearNetwork();ready=false;joining=true;me='';host='';members=[];protocol=0;lastPong=Date.now();networkHint='';
+  status(retries?'Переподключение…':'Подключение…','wait');render();
+  const url=new URL(BASE.replace('https:','wss:')+'/ws');url.searchParams.set('room',room);url.searchParams.set('name',nick);url.searchParams.set('game','101');if(sessionToken)url.searchParams.set('session',sessionToken);
+  let ws;try{ws=new WebSocket(url);}catch(e){joining=false;networkHint='Не удалось открыть WebSocket: '+e.message;status('Ошибка соединения','off');render();toast(networkHint);return;}
+  socket=ws;
+  ws.onopen=()=>{if(socket!==ws)return;heartbeat=setInterval(()=>{if(protocol>=2&&Date.now()-lastPong>75000){networkHint='Сервер не ответил на ping.';ws.close();return;}send({type:'ping'});},25000);};
   ws.onmessage=e=>{if(socket===ws)receive(e.data);};
-  ws.onerror=()=>{if(socket===ws)status('Ошибка соединения','wait');};
-  ws.onclose=()=>{if(socket!==ws)return;clearNetwork();ready=false;joining=false;render();if(manual)return;status('Связь потеряна','off');if(retries>=6){toast('Не удалось подключиться. Войдите в комнату повторно.');if(!state)leave();else{joining=false;render();}return;}retries++;retry=setTimeout(connect,Math.min(1000*2**(retries-1),12000));};
-  timeout=setTimeout(()=>{if(!ready&&socket===ws)ws.close();},12000);
+  ws.onerror=()=>{if(socket===ws){networkHint='WebSocket недоступен. Проверьте адрес Worker и привязку ROOMS.';status('Ошибка соединения','wait');render();}};
+  ws.onclose=e=>{
+    if(socket!==ws)return;clearNetwork();const wasReady=ready;ready=false;joining=false;if(manual)return;
+    networkHint=networkHint||(wasReady?'Связь с комнатой потеряна.':'Нет ответа от комнаты. Возможно, она заполнена или Worker не обновлён.');
+    status('Связь потеряна','off');render();
+    if(e.code===4001){toast('Эта сессия открыта в другой вкладке.');return;}
+    if(retries>=(state?6:2)){const msg=networkHint;if(!state){const code=room;leave();$('roomInput').value=code;}toast(msg+' Попробуйте войти снова.');return;}
+    retries++;retry=setTimeout(connect,Math.min(1000*2**(retries-1),12000));
+  };
+  timeout=setTimeout(()=>{if(!ready&&socket===ws){networkHint='Worker не прислал список игроков за 12 секунд.';ws.close();}},12000);
 }
-function enter(code,name){room=code;nick=name;me='';state=null;members=[];host='';manual=false;retries=0;saveNick(name);setURL(code);connect();}
-function leave(){manual=true;clearNetwork();const ws=socket;socket=null;if(ws)ws.close();room='';me='';host='';members=[];state=null;ready=false;joining=false;retries=0;drawnKey=handKey=noticeKey='';setURL('');status('Не подключено','off');render();}
+function enter(code,name){room=code.toUpperCase();nick=name;me='';state=null;members=[];host='';manual=false;retries=0;sessionToken=sessionFor(room);saveNick(name);setURL(room);connect();}
+function leave(){manual=true;clearNetwork();const ws=socket;socket=null;if(ws)ws.close();try{if(room)sessionStorage.removeItem(SESSION_KEY(room));}catch{}room='';me='';host='';members=[];state=null;ready=false;joining=false;retries=0;sessionToken='';networkHint='';drawnKey=handKey=noticeKey='';setURL('');status('Не подключено','off');render();}
 function getNick(){const value=$('nickname').value.trim();if(!value){toast('Введите никнейм.');$('nickname').focus();return null;}return value;}
-async function createRoom(){const name=getNick();if(!name||joining||room)return;joining=true;render();status('Создание комнаты…','wait');try{const url=BASE+'/create';let res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(res.status===405)res=await fetch(url,{method:'POST',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json(),code=String(data.roomId??'');if(!/^[A-Za-z0-9]{4}$/.test(code))throw Error('Некорректный код комнаты');enter(code,name);}catch(e){joining=false;status('Не подключено','off');toast('Не удалось создать комнату: '+e.message);render();}}
+async function createRoom(){
+  const name=getNick();if(!name||joining||room)return;joining=true;render();status('Создание комнаты…','wait');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+    const url=BASE+'/create';let res=await fetch(url,{cache:'no-store',signal:controller.signal});
+    if(res.status===405)res=await fetch(url,{method:'POST',signal:controller.signal});
+    if(!res.ok){let message='HTTP '+res.status;try{const body=await res.json();if(body.error)message+=': '+body.error;}catch{}throw Error(message);}
+    const data=await res.json(),code=String(data.roomId??'').toUpperCase();if(!ROOM_CODE.test(code))throw Error('Worker вернул некорректный код комнаты');
+    enter(code,name);
+  }catch(e){joining=false;status('Не подключено','off');toast('Не удалось создать комнату: '+(e.name==='AbortError'?'сервер не ответил':e.message));render();}finally{clearTimeout(timer);}
+}
 async function copyInvite(){const u=new URL(location.href);u.searchParams.set('room',room);try{await navigator.clipboard.writeText(u.href);toast('Ссылка скопирована!');}catch{const input=el('textarea');input.value=u.href;input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();const ok=document.execCommand('copy');input.remove();if(ok)toast('Ссылка скопирована!');else window.prompt('Скопируйте ссылку:',u.href);}}
 
 // UI: all player-provided text is rendered with textContent, never innerHTML.
@@ -131,7 +198,7 @@ function scoreRow(p,delta){const row=el('div','score-row'+(p.out?' out':state.tu
 function renderLobby(){
   $('roomCode').textContent=room||'----';$('playerCount').textContent=members.length+' / 4';$('players').replaceChildren(...members.map(n=>{const li=el('li');li.append(el('span','',n+(n===me?' · Вы':'')),el('small','',n===host?'Хост':'Игрок'));return li;}));
   $('startCards').value=String(state?.cards||4);$('startCards').disabled=!connected()||!isHost();$('start').disabled=!connected()||!state||!isHost()||members.length<2||members.length>4;
-  $('lobbyHint').textContent=!connected()?'Подключение к комнате…':!state?'Получаем настройки хоста…':members.length>4?'В комнате больше четырёх игроков.':!isHost()?'Ожидаем начала игры от хоста.':members.length<2?'Пригласите ещё одного игрока.':'Все готовы? Начинайте партию.';
+  $('lobbyHint').textContent=!connected()?(networkHint||'Подключение к комнате…'):!state?'Получаем настройки хоста…':members.length>4?'В комнате больше четырёх игроков.':!isHost()?'Ожидаем начала игры от хоста.':members.length<2?'Пригласите ещё одного игрока.':'Все готовы? Начинайте партию.';
 }
 function renderGame(){
   const p=seat(state,me),paused=offline().length>0,turn=state.phase==='play'&&state.turn===me&&p&&!p.out,interactive=connected()&&!paused&&!pending;
@@ -164,8 +231,8 @@ function renderResult(){
 function render(){const inGame=!!state&&state.phase!=='lobby';$('menu').hidden=!!room;$('lobby').hidden=!room||inGame;$('game').hidden=!room||!inGame;$('create').disabled=joining||!!room;$('join').disabled=joining||!!room;if(!inGame&&$('result').open)$('result').close();if(room){if(inGame)renderGame();else renderLobby();}}
 function init(){
   try{$('nickname').value=localStorage.getItem('wmkrix101.nick')||'';}catch{}
-  const code=new URL(location.href).searchParams.get('room');if(code&&/^[A-Za-z0-9]{4}$/.test(code))$('roomInput').value=code;
-  $('create').addEventListener('click',createRoom);$('joinForm').addEventListener('submit',e=>{e.preventDefault();const name=getNick(),code=$('roomInput').value.trim();if(!name)return;if(!/^[A-Za-z0-9]{4}$/.test(code)){toast('Введите код из четырёх символов.');return;}if(!joining&&!room)enter(code,name);});
-  $('copy').addEventListener('click',copyInvite);$('startCards').addEventListener('change',e=>act({kind:'settings',cards:Number(e.target.value)}));$('start').addEventListener('click',()=>act({kind:'start'}));$('deck').addEventListener('click',()=>act({kind:'draw'}));$('pass').addEventListener('click',()=>act({kind:'pass'}));$('forfeit').addEventListener('click',()=>act({kind:'forfeit'}));$('next').addEventListener('click',()=>act({kind:state.phase==='end'?'rematch':offline().length?'forfeit':'next'}));document.querySelectorAll('[data-suit]').forEach(b=>b.addEventListener('click',()=>act({kind:'suit',suit:b.dataset.suit})));document.querySelectorAll('[data-leave]').forEach(b=>b.addEventListener('click',()=>{if(confirm('Выйти из комнаты?'))leave();}));$('result').addEventListener('cancel',e=>e.preventDefault());render();
+  const code=(new URL(location.href).searchParams.get('room')||'').toUpperCase();if(ROOM_CODE.test(code))$('roomInput').value=code;
+  $('create').addEventListener('click',createRoom);$('joinForm').addEventListener('submit',e=>{e.preventDefault();const name=getNick(),code=$('roomInput').value.trim().toUpperCase();if(!name)return;if(!ROOM_CODE.test(code)){toast('Введите код из четырёх символов.');return;}if(!joining&&!room)enter(code,name);});
+  $('roomInput').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);});$('copy').addEventListener('click',copyInvite);$('startCards').addEventListener('change',e=>act({kind:'settings',cards:Number(e.target.value)}));$('start').addEventListener('click',()=>act({kind:'start'}));$('deck').addEventListener('click',()=>act({kind:'draw'}));$('pass').addEventListener('click',()=>act({kind:'pass'}));$('forfeit').addEventListener('click',()=>act({kind:'forfeit'}));$('next').addEventListener('click',()=>act({kind:state.phase==='end'?'rematch':offline().length?'forfeit':'next'}));document.querySelectorAll('[data-suit]').forEach(b=>b.addEventListener('click',()=>act({kind:'suit',suit:b.dataset.suit})));document.querySelectorAll('[data-leave]').forEach(b=>b.addEventListener('click',()=>{if(confirm('Выйти из комнаты?'))leave();}));$('result').addEventListener('cancel',e=>e.preventDefault());render();
 }
 if(typeof document!=='undefined')init();

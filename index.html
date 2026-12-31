@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071b18">
   <title>Сто одно · WMKRIX GAMES</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=2.1">
+  <script defer src="app.js?v=2.1"></script>
 </head>
 <body>
   <header class="bar">
@@ -27,7 +27,7 @@
         <label for="roomInput">Код комнаты</label>
         <div class="inline"><input id="roomInput" maxlength="4" placeholder="XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button id="join" type="submit">Войти →</button></div>
       </form>
-      <p class="fine">2–4 игрока · 36 карт · Без регистрации</p>
+      <p class="fine">2–4 игрока · 36 карт · Без регистрации · v2.1</p>
     </section>
     <section id="lobby" class="panel lobby" hidden>
       <div class="section-head"><div><p class="eyebrow">PRIVATE ROOM</p><h2>Комната ожидания</h2></div><button data-leave class="icon-btn" aria-label="Выйти">×</button></div>
@@ -62,5 +62,6 @@
   <footer>WMKRIX GAMES <span>✦</span> PLAY WITH FRIENDS</footer>
   <div id="toast" class="toast" role="status" hidden></div>
   <dialog id="result" class="panel result"><p id="resultKicker" class="eyebrow"></p><div class="result-star">✦</div><h2 id="resultTitle"></h2><p id="resultText" class="muted"></p><div id="resultRows" class="score-rows"></div><p id="resultNotice" class="gold" aria-live="polite"></p><button id="next" class="primary"></button><button data-leave>Выйти из комнаты</button></dialog>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"850354c52aa4489fbe2aab7efa2c1124","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
