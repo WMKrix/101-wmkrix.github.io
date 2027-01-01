@@ -24,17 +24,21 @@ function refill(s){if(!s.deck.length && s.discard.length>1){const last=s.discard
 function take(s,p,n){const cards=[];for(let i=0;i<n;i++){refill(s);if(!s.deck.length)break;const c=s.deck.pop();p.hand.push(c);cards.push(c);}if(cards.length){p.declared=false;}return cards;}
 function nextIndex(s,from=s.turn){for(let i=1;i<=s.players.length;i++){const n=(from+i)%s.players.length;if(!s.players[n].out)return n;}return from;}
 function advance(s){s.turn=nextIndex(s);s.drawn=false;s.drawnId=null;}
+// Special cards resolve once, immediately against the next active player.
 function skipCount(c){if(c.r==='6')return 1;if(c.r==='7')return 2;if(c.s==='S'&&c.r==='K')return 4;if(c.r==='8'||c.r==='A')return 0;return null;}
-// The effect is resolved immediately, on the player whose turn would be next.
-function applySkip(s,c){const n=skipCount(c);if(n===null)return;const p=current(s),got=take(s,p,n);s.lastSkip={id:p.id,count:got.length};event(s,`${p.name}: ${n?`+${got.length} карт, `:''}пропуск хода.`);advance(s);}
-function newGame(players,random=Math.random){const s={players:clone(players),round:0,phase:'playing',turn:0,deck:[],discard:[],requestedSuit:null,drawn:false,drawnId:null,queenPending:null,lastSkip:null,log:[],rev:0,result:null,lastAction:null};return newRound(s,random);}
-function newRound(s,random=Math.random){s.round++;s.phase='playing';s.result=null;s.log=[];s.deck=shuffle(deck36(),random);s.discard=[];s.requestedSuit=null;s.drawn=false;s.drawnId=null;s.queenPending=null;s.lastSkip=null;s.lastAction=null;
+function applySkip(s,c){const n=skipCount(c);if(n===null)return false;const p=current(s);const got=take(s,p,n);
+ s.lastEffect={id:p.id,count:got.length,rank:c.r};
+ event(s,`${p.name}: ${n?`+${got.length} карт, `:''}пропуск хода.`);advance(s);return true;}
+function setRequestedSuit(s,p,suit){s.requestedSuit=suit;s.pendingSuit=null;event(s,`${p.name}: заказаны ${SUIT_NAME[suit]}.`);}
+function openingSuit(s){const p=current(s);if(p.isBot)setRequestedSuit(s,p,botSuit(p.hand,p.level||'medium',s,p));else s.pendingSuit='opening';}
+function newGame(players,random=Math.random){const s={players:clone(players),round:0,phase:'playing',turn:0,deck:[],discard:[],requestedSuit:null,pendingSuit:null,drawn:false,drawnId:null,lastEffect:null,log:[],rev:0,result:null,lastAction:null};return newRound(s,random);}
+function newRound(s,random=Math.random){s.round++;s.phase='playing';s.result=null;s.log=[];s.deck=shuffle(deck36(),random);s.discard=[];s.requestedSuit=null;s.pendingSuit=null;s.drawn=false;s.drawnId=null;s.lastEffect=null;s.lastAction=null;
  for(const p of s.players){p.hand=[];p.declared=false;}
  for(let n=0;n<4;n++)for(const p of active(s))p.hand.push(s.deck.pop());
  s.turn=s.players.findIndex(p=>!p.out);if(s.round>1){for(let i=1;i<s.round;i++)s.turn=nextIndex(s);}
- const c=s.deck.pop();s.discard.push(c);event(s,`Раунд ${s.round}: открыта ${label(c)}.`);if(c.r==='Q'){s.queenPending='opening';}else applySkip(s,c);s.rev++;return s;
+ const c=s.deck.pop();s.discard.push(c);event(s,`Раунд ${s.round}: открыта ${label(c)}.`);if(c.r==='Q')openingSuit(s);else applySkip(s,c);s.rev++;return s;
 }
-function legal(s,c){if(s.phase!=='playing'||s.queenPending)return false;
+function legal(s,c){if(s.phase!=='playing'||s.pendingSuit)return false;
  if(s.drawn && s.drawnId!==c.id)return false;
  if(c.r==='Q')return true;
  if(s.requestedSuit)return c.s===s.requestedSuit;
@@ -44,25 +48,26 @@ function handPoints(hand){if(hand.length===1){const c=hand[0];if(c.r==='Q')retur
 function finish(s,p,c){const bonus=c.r==='Q'?(c.s==='S'?40:20):0;const rows=[];
  for(const q of active(s)){const before=q.score;const add=q.id===p.id?0:handPoints(q.hand)+bonus;q.score+=add;let reset=false;if(q.score===101){q.score=0;reset=true;}if(q.score>=102)q.out=true;rows.push({id:q.id,name:q.name,add,before,score:q.score,reset,out:q.out});if(q.id!==p.id)event(s,`${q.name}: +${add} очк.${reset?' · ровно 101 → 0':q.out?' · выбывает':''}`);}
  const survivors=active(s);s.phase=survivors.length<=1?'tournamentEnd':'roundEnd';s.result={winner:p.id,winnerName:p.name,champion:survivors.length===1?survivors[0].name:null,rows,bonus};event(s,`${p.name} выигрывает раунд!`);}
-function canDraw(s){if(s.phase!=='playing'||s.queenPending||s.drawn)return false;return !current(s).hand.some(c=>legal(s,c));}
-function completePlay(s,p,c){
- // Resolve the last card's effect before scoring, too.
- if(p.hand.length||skipCount(c)!==null){advance(s);applySkip(s,c);}
- if(!p.hand.length){s.turn=s.players.indexOf(p);finish(s,p,c);}
+function canDraw(s){if(s.phase!=='playing'||s.pendingSuit||s.drawn)return false;return !current(s).hand.some(c=>legal(s,c));}
+function completePlay(s,p,c){if(skipCount(c)!==null){advance(s);applySkip(s,c);}else if(p.hand.length)advance(s);
+ if(!p.hand.length)finish(s,p,c);
 }
-function chooseSuit(s,p,suit){if(!s.queenPending||!SUITS.includes(suit))return false;const opening=s.queenPending==='opening';s.queenPending=null;s.requestedSuit=suit;event(s,`${p.name}: заказаны ${SUIT_NAME[suit]}.`);if(!opening)completePlay(s,p,top(s));return true;}
 function act(s,id,a){if(!s||s.phase!=='playing'||current(s)?.id!==id||!a)return false;const p=current(s);let c;
- if(s.queenPending){if(a.type!=='chooseSuit'||!chooseSuit(s,p,a.suit))return false;}
+ if(s.pendingSuit){if(a.type!=='chooseSuit'||!SUITS.includes(a.suit))return false;
+  const pending=s.pendingSuit;setRequestedSuit(s,p,a.suit);
+  if(pending==='played')completePlay(s,p,top(s));
+ }
  else if(a.type==='declare'){if(p.hand.length!==1||p.declared)return false;p.declared=true;event(s,`${p.name}: 101!`);}
  else if(a.type==='play'){c=p.hand.find(x=>x.id===a.card);if(!c||!legal(s,c))return false;
-  p.hand=p.hand.filter(x=>x.id!==c.id);s.discard.push(c);s.lastAction={kind:'play',id:p.id,card:c,rev:s.rev+1};event(s,`${p.name} → ${label(c)}.`);s.requestedSuit=null;s.drawn=false;s.drawnId=null;s.lastSkip=null;
+  p.hand=p.hand.filter(x=>x.id!==c.id);s.discard.push(c);s.lastAction={kind:'play',id:p.id,card:c,rev:s.rev+1};event(s,`${p.name} → ${label(c)}.`);
+  s.requestedSuit=null;s.drawn=false;s.drawnId=null;s.lastEffect=null;
   if(p.hand.length===1&&!p.declared){p.declared=true;event(s,`${p.name}: 101!`);}else if(p.hand.length!==1)p.declared=false;
-  if(c.r==='Q'){s.queenPending='played';if(p.isBot)chooseSuit(s,p,botSuit(p.hand,p.level||'medium',s,p));}
-  else completePlay(s,p,c);
+  if(c.r==='Q'&&!p.isBot){s.pendingSuit='played';}
+  else{if(c.r==='Q')setRequestedSuit(s,p,botSuit(p.hand,p.level||'medium',s,p));completePlay(s,p,c);}
  }
  else if(a.type==='draw'||a.type==='pass'){
-  if(s.drawn){if(a.type!=='pass')return false;event(s,`${p.name}: пас.`);advance(s);}
-  else if(a.type==='draw'&&canDraw(s)){const got=take(s,p,1);s.lastAction={kind:'draw',id:p.id,count:got.length,rev:s.rev+1};if(got.length){s.drawn=true;s.drawnId=got[0].id;event(s,`${p.name} берет карту.`);}
+  if(s.drawn){if(a.type!=='pass')return false;s.lastEffect=null;event(s,`${p.name}: пас.`);advance(s);}
+  else if(a.type==='draw'&&canDraw(s)){s.lastEffect=null;const got=take(s,p,1);s.lastAction={kind:'draw',id:p.id,count:got.length,rev:s.rev+1};if(got.length){s.drawn=true;s.drawnId=got[0].id;event(s,`${p.name} берет карту.`);}
    else{event(s,'Колода пуста: вынужденный пропуск.');advance(s);}}
   else return false;
  }else return false;
@@ -73,12 +78,12 @@ function botSuit(hand,level,s,p){if(level==='easy')return SUITS[Math.floor(Math.
  // Use only visible evidence: suits opponents drew against/passed are not guaranteed absent.
  // In this host-authoritative game the hard bot uses the next opponent's actual hand as requested.
  return SUITS.slice().sort((a,b)=>{const weight=x=>count(x)*3+(threat&&!rival.hand.some(c=>c.s===x)?12:0);return weight(b)-weight(a);})[0];}
-function botAction(s){const p=current(s),level=p.level||'medium';if(s.queenPending)return {type:'chooseSuit',suit:botSuit(p.hand,level,s,p)};
+function botAction(s){const p=current(s),level=p.level||'medium';if(s.pendingSuit)return {type:'chooseSuit',suit:botSuit(p.hand,level,s,p)};
  const choices=p.hand.filter(c=>legal(s,c));if(!choices.length)return {type:s.drawn?'pass':'draw'};
  let c=choices[0];if(level!=='easy'){const rival=s.players[nextIndex(s)],threat=rival.hand.length<=2;const weight=x=>{let v=POINTS[x.r];if(x.s==='S'&&x.r==='K')v=45;if(x.s==='S'&&x.r==='Q')v=28;if(x.r==='A')v=18;
   if(level==='hard'){if(x.r==='Q')v-=30;if(['6','7','A'].includes(x.r))v-=13;if(threat&&(x.r==='7'||(x.r==='K'&&x.s==='S')))v+=55;if(threat&&x.r==='Q')v+=25;if(x.r==='Q'&&p.hand.length===1)v+=100;}return v;};c=choices.slice().sort((a,b)=>weight(b)-weight(a))[0];}
  return {type:'play',card:c.id};}
-function removeFromGame(s,id){const p=s.players.find(x=>x.id===id);if(!p||p.out)return false;const was=current(s)?.id===id;s.deck.push(...p.hand);shuffle(s.deck);p.hand=[];p.out=true;event(s,`${p.name} покинул игру.`);if(s.phase==='playing'){if(active(s).length<=1){const last=active(s)[0];s.phase='tournamentEnd';s.queenPending=null;s.result={winner:last?.id,winnerName:last?.name||'—',champion:last?.name||'—',rows:[],bonus:0};}else if(was){advance(s);if(s.queenPending)s.queenPending='opening';}}else if(active(s).length<=1){s.phase='tournamentEnd';if(s.result)s.result.champion=active(s)[0]?.name||'—';}s.rev++;return true;}
+function removeFromGame(s,id){const p=s.players.find(x=>x.id===id);if(!p||p.out)return false;const was=current(s)?.id===id;s.deck.push(...p.hand);shuffle(s.deck);p.hand=[];p.out=true;event(s,`${p.name} покинул игру.`);if(s.phase==='playing'){if(active(s).length<=1){const last=active(s)[0];s.phase='tournamentEnd';s.pendingSuit=null;s.result={winner:last?.id,winnerName:last?.name||'—',champion:last?.name||'—',rows:[],bonus:0};}else if(was){const pending=s.pendingSuit;s.pendingSuit=null;advance(s);if(pending==='opening')openingSuit(s);else if(pending==='played'){s.requestedSuit=top(s).s;event(s,`Масть назначена автоматически: ${SUIT_NAME[s.requestedSuit]} (игрок покинул игру).`);}}}else if(active(s).length<=1){s.phase='tournamentEnd';if(s.result)s.result.champion=active(s)[0]?.name||'—';}s.rev++;return true;}
 if(typeof document==='undefined'){if(typeof module!=='undefined')module.exports={deck36,player,newGame,newRound,act,legal,handPoints,botAction,canDraw,current,removeFromGame,VIP_BOTS_HASH};return;}
 // UI and persistence ---------------------------------------------------------
 const $=id=>document.getElementById(id);const store={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch{}}};
@@ -107,14 +112,14 @@ function renderGame(){if(!state)return;const s=state,p=s.players.find(x=>x.id===
  $('networkStatus').textContent=net?(net.ready()?`● Связь активна · ${net.isHost()?'ты хост':'гость'}`:'○ Нет связи / синхронизация') : '';
  $('feed').replaceChildren(...s.log.slice(0,6).map(x=>el('div','feed-item',x)));
  const opp=$('opponents');opp.replaceChildren();const myIndex=s.players.findIndex(x=>x.id===me);const opponents=s.players.map((_,i)=>s.players[(Math.max(0,myIndex)+i+1)%s.players.length]).filter(x=>x.id!==me&&!x.out);const pos=opponents.length===1?['top']:opponents.length===2?['left','right']:['left','top','right'];opponents.forEach((q,i)=>{const o=el('div',`opponent ${pos[i]}${q.id===turn?.id?' current':''}`);o.dataset.player=q.id;o.append(avatar(q),el('div','opponent-name',q.name+(q.declared?' · 101!':'')));const cards=el('div','mini-cards');for(let j=0;j<Math.min(q.hand.length,7);j++)cards.append(el('i'));o.append(cards,el('span','',`${q.hand.length} карт`));opp.append(o);});
- $('deckCount').textContent=`${s.deck.length} карт`;$('activeSuit').textContent=s.queenPending?'Дама: выбор масти':`Масть: ${SYMBOL[s.requestedSuit||top(s).s]} ${SUIT_NAME[s.requestedSuit||top(s).s]}`;
+ $('deckCount').textContent=`${s.deck.length} карт`;$('activeSuit').textContent=s.pendingSuit?(s.pendingSuit==='opening'?'Стартовая Дама: выбор масти':'Дама: выбор масти'):`Масть: ${SYMBOL[s.requestedSuit||top(s).s]} ${SUIT_NAME[s.requestedSuit||top(s).s]}`;
  if(lastRenderRev!==s.rev||lastRound!==s.round){$('discardPile').replaceChildren(cardNode(top(s)));}
- const skip=s.lastSkip;$('effectLabel').hidden=!skip;$('effectLabel').textContent=skip?.count?`+${skip.count} · ход пропущен`:'Ход пропущен';
- $('turnHint').textContent=s.phase!=='playing'?'Раунд завершен':mine?s.queenPending?'Выбери масть':s.drawn?'Сыграй взятой картой или пасуй':'Твой ход':s.queenPending?`${turn?.name||'—'} выбирает масть`:`Ход: ${turn?.name||'—'}${turn?.isBot?' · думает…':''}`;
- const can=mine&&!s.queenPending&&(s.drawn||canDraw(s));$('passBtn').disabled=!can;$('drawDeck').disabled=!can||s.drawn;$('passBtn').textContent=s.drawn?'Пас':'Взять';$('declareBtn').disabled=!mine||!!s.queenPending||p?.hand.length!==1||p?.declared;$('declareBtn').textContent=p?.declared?'101! ✓':'101!';
- $('handName').textContent=p?.out?'Ты выбыл':'Твоя рука';$('handCount').textContent=`${p?.hand.length||0} карт`;const hand=$('hand');const sig=JSON.stringify([p?.hand.map(c=>c.id),mine,s.requestedSuit,s.drawnId,s.queenPending,s.phase,s.round,top(s).id]);if(hand.dataset.sig!==sig){hand.dataset.sig=sig;hand.replaceChildren();const cards=p?.hand||[];hand.style.justifyContent=cards.length>8?'flex-start':'';cards.forEach((c,i)=>{const n=cardNode(c,true);n.dataset.card=c.id;const ok=mine&&legal(s,c);n.disabled=!ok;n.classList.toggle('playable',ok);n.style.setProperty('--tilt',`${Math.max(-9,Math.min(9,(i-(cards.length-1)/2)*3))}deg`);if(lastRound!==s.round)n.style.setProperty('--delay',`${Math.min(i,8)*45}ms`);else n.style.animation='none';n.addEventListener('click',()=>perform({type:'play',card:c.id}));hand.append(n);});}
+ $('effectLabel').hidden=!s.lastEffect;$('effectLabel').textContent=s.lastEffect?(s.lastEffect.count?`+${s.lastEffect.count} карт · ход пропущен`:'Ход пропущен'):'';
+ $('turnHint').textContent=s.phase!=='playing'?'Раунд завершен':s.pendingSuit?(mine?'Выбери масть':`${turn?.name||'—'} · выбор масти`):mine?(s.drawn?'Сыграй взятой картой или пасуй':'Твой ход'):`Ход: ${turn?.name||'—'}${turn?.isBot?' · думает…':''}`;
+ const can=mine&&!s.pendingSuit&&(s.drawn||canDraw(s));$('passBtn').disabled=!can;$('drawDeck').disabled=!can||s.drawn;$('passBtn').textContent=s.drawn?'Пас':'Взять';$('declareBtn').disabled=!mine||!!s.pendingSuit||p?.hand.length!==1||p?.declared;$('declareBtn').textContent=p?.declared?'101! ✓':'101!';
+ $('handName').textContent=p?.out?'Ты выбыл':'Твоя рука';$('handCount').textContent=`${p?.hand.length||0} карт`;const hand=$('hand');const sig=JSON.stringify([p?.hand.map(c=>c.id),mine,s.requestedSuit,top(s).id,s.drawn,s.drawnId,s.pendingSuit,s.phase,s.round]);if(hand.dataset.sig!==sig){hand.dataset.sig=sig;hand.replaceChildren();const cards=p?.hand||[];hand.style.justifyContent=cards.length>8?'flex-start':'';cards.forEach((c,i)=>{const n=cardNode(c,true);n.dataset.card=c.id;const ok=mine&&legal(s,c);n.disabled=!ok;n.classList.toggle('playable',ok);n.style.setProperty('--tilt',`${Math.max(-9,Math.min(9,(i-(cards.length-1)/2)*3))}deg`);if(lastRound!==s.round)n.style.setProperty('--delay',`${Math.min(i,8)*45}ms`);else n.style.animation='none';n.addEventListener('click',()=>perform({type:'play',card:c.id}));hand.append(n);});}
  if(s.lastAction&&s.lastAction.rev>lastActionRev&&lastRound===s.round){const a=s.lastAction;if(a.kind==='draw'&&a.count){const target=a.id===me?$('hand').lastElementChild:Array.from(opp.children).find(n=>n.dataset.player===a.id)?.querySelector('.mini-cards i');if(target)animateCard(null,$('drawDeck'),target);}if(a.kind==='play')animateCard(a.card,origin||$('drawDeck'),$('discardPile'));}lastActionRev=s.lastAction?.rev??-1;lastRenderRev=s.rev;lastRound=s.round;
- if(s.phase==='playing'&&s.queenPending&&turn?.id===me){for(const b of document.querySelectorAll('[data-suit]'))b.disabled=!mine;$('suitPrompt').textContent=!mine?'Ожидание подключения…':s.queenPending==='opening'?'Выбери масть для своего первого хода.':'Выбери масть для следующего хода.';showDialog('suitDialog');}else closeDialog('suitDialog');
+ if(s.phase==='playing'&&s.pendingSuit&&turn?.id===me){$('suitPrompt').textContent=s.pendingSuit==='opening'?'Выбери масть перед первым ходом.':'Выбери масть для следующего хода.';for(const b of document.querySelectorAll('[data-suit]'))b.disabled=!mine;showDialog('suitDialog');}else closeDialog('suitDialog');
  if(s.phase!=='playing')renderResult();else closeDialog('resultDialog');}
 function renderResult(){const r=state.result;if(!r)return;$('resultTitle').textContent=state.phase==='tournamentEnd'?'🏆 Турнир завершен':'Раунд завершен';$('resultText').textContent=state.phase==='tournamentEnd'?`Победитель: ${r.champion||r.winnerName}`:`Победитель: ${r.winnerName}${r.bonus?` · финиш Дамой +${r.bonus}`:''}`;$('resultScores').replaceChildren(...r.rows.map(q=>el('div','feed-item',`${q.name}: ${q.before} + ${q.add} → ${q.score}${q.reset?' (сброс 101)':q.out?' (выбыл)':''}`)));$('nextRound').hidden=state.phase==='tournamentEnd'||!!(net&&!net.isHost());showDialog('resultDialog');}
 function nextRound(){if(!state||state.phase!=='roundEnd'||(net&&!net.isHost()))return;newRound(state);closeDialog('resultDialog');showGame();if(net)net.publish();scheduleBot();}
@@ -129,7 +134,7 @@ class RoomLink{
  isHost(){return this.host===me;}
  send(type,extra={}){if(this.socket?.readyState!==WebSocket.OPEN)return false;this.socket.send(Wire.encode({app:'wmkrix-101',v:1,room:this.code,from:me,type,...extra}));return true;}
  connect(){if(this.closed)return;this.synced=this.isHost();status('roomStatus','Подключение к серверу…');const ws=new WebSocket(`${WS_URL}?room=${encodeURIComponent(this.code)}`);this.socket=ws;
-  ws.onopen=()=>{if(this.closed||this.socket!==ws)return;this.lastHostSeen=Date.now();this.send('hello',{name:nick(),create:this.create,host:this.host,term:this.term});if(this.isHost())this.publish();this.tick();clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>this.tick(),2000);if(state)showGame();else renderRoom();};
+  ws.onopen=()=>{if(this.closed||this.socket!==ws)return;this.lastHostSeen=Date.now();this.send('hello',{name:nick(),create:this.create,host:this.host,term:this.term});if(this.isHost())this.publish();this.tick();clearInterval(this.heartbeat);this.heartbeat=setInterval(()=>this.tick(),2000);if(state)showGame();else renderRoom();scheduleBot();};
   ws.onmessage=e=>{if(this.closed||this.socket!==ws)return;const m=Wire.decode(e.data);if(m&&m.room===this.code&&m.from!==me&&typeof m.from==='string')this.receive(m);};
   ws.onerror=()=>{if(this.closed)return;status('roomStatus','Не удалось связаться с WebSocket. Повторное подключение…',true);};
   ws.onclose=()=>{if(this.closed||this.socket!==ws)return;clearInterval(this.heartbeat);clearTimeout(botTimer);this.synced=false;status('roomStatus','Связь потеряна. Переподключение…',true);if(state)showGame();clearTimeout(this.retry);this.retry=setTimeout(()=>this.connect(),1800);};}
@@ -166,6 +171,6 @@ for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>closeDial
 $('vipForm').addEventListener('submit',async e=>{e.preventDefault();const button=e.submitter||$('vipForm').querySelector('[type=submit]');button.disabled=true;try{if(!globalThis.crypto?.subtle)throw new Error('secure');const bytes=new TextEncoder().encode('wmkrix_101_'+$('vipInput').value);const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==VIP_BOTS_HASH){status('vipStatus','Неверный код.',true);return;}store.set(VIP_KEY,'1');vip=true;$('vipInput').value='';refreshVIP();closeDialog('vipDialog');toast('VIP-боты активированы!');}catch{status('vipStatus','Для SHA-256 нужен защищенный контекст (HTTPS или localhost).',true);}finally{button.disabled=false;}});
 for(const b of document.querySelectorAll('[data-level]'))b.onclick=()=>{if(b.dataset.level==='hard'&&!vip){$('vipBtn').click();return;}level=b.dataset.level;for(const x of document.querySelectorAll('[data-level]'))x.classList.toggle('selected',x===b);};
 $('startSolo').onclick=startSolo;$('createRoom').onclick=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);makeRoom(String(1000+a[0]%9000),true);};$('roomCode').oninput=()=>{$('roomCode').value=$('roomCode').value.replace(/\D/g,'').slice(0,4);};$('joinRoom').onclick=()=>makeRoom($('roomCode').value,false);$('roomCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('joinRoom').click();});$('copyRoom').onclick=$('gameInvite').onclick=copyRoom;$('startOnline').onclick=startOnline;$('leaveRoom').onclick=leave;$('exitGame').onclick=()=>{if(confirm('Выйти из игры?'))leave();};$('resultExit').onclick=leave;$('nextRound').onclick=nextRound;
-$('drawDeck').onclick=()=>perform({type:'draw'});$('passBtn').onclick=()=>perform({type:state?.drawn?'pass':'draw'});$('declareBtn').onclick=()=>perform({type:'declare'});$('suitDialog').addEventListener('cancel',e=>e.preventDefault());$('resultDialog').addEventListener('cancel',e=>e.preventDefault());for(const b of document.querySelectorAll('[data-suit]'))b.onclick=()=>{if(localTurn()&&state.queenPending)perform({type:'chooseSuit',suit:b.dataset.suit});};
+$('drawDeck').onclick=()=>perform({type:'draw'});$('passBtn').onclick=()=>perform({type:state?.drawn?'pass':'draw'});$('declareBtn').onclick=()=>perform({type:'declare'});$('suitDialog').addEventListener('cancel',e=>e.preventDefault());$('resultDialog').addEventListener('cancel',e=>e.preventDefault());for(const b of document.querySelectorAll('[data-suit]'))b.onclick=()=>{if(state?.pendingSuit)perform({type:'chooseSuit',suit:b.dataset.suit});};
 window.addEventListener('pagehide',()=>{if(net)net.send('leave');});refreshVIP();const roomParam=new URLSearchParams(location.search).get('room');if(roomParam&&/^\d{4}$/.test(roomParam)){selectMode('online');$('roomCode').value=roomParam;makeRoom(roomParam,false);}
 })();
