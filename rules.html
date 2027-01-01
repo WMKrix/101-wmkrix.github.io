@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Правила игры — 101 (Сто Одно) | WMKRIX GAMES</title>
+  <style>
+    :root {
+      /* Тёмная тема по умолчанию: чёрный -> глубокий зелёный */
+      --bg-gradient: linear-gradient(145deg, #060807 0%, #0a1410 48%, #0f291e 100%);
+      --card-bg: rgba(12, 22, 18, 0.78);
+      --card-border: rgba(106, 245, 202, 0.18);
+      --text-main: #eaf5f0;
+      --text-muted: #a6c2b5;
+      --accent: #6af5ca;
+      --btn-bg: rgba(20, 38, 30, 0.85);
+      --btn-border: rgba(106, 245, 202, 0.32);
+      --btn-hover: rgba(106, 245, 202, 0.16);
+      --primary-bg: #1e7a56;
+      --primary-text: #ffffff;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    html[data-theme="light"] {
+      /* Светлая тема: тёплый персиково-жёлтый -> светло-зелёный */
+      --bg-gradient: linear-gradient(145deg, #ffe5b4 0%, #f7e9b7 48%, #c7ebcc 100%);
+      --card-bg: rgba(255, 252, 245, 0.78);
+      --card-border: rgba(34, 102, 68, 0.18);
+      --text-main: #182920;
+      --text-muted: #3d594b;
+      --accent: #197349;
+      --btn-bg: rgba(255, 250, 240, 0.85);
+      --btn-border: rgba(25, 115, 73, 0.28);
+      --btn-hover: rgba(25, 115, 73, 0.12);
+      --primary-bg: #1f8053;
+      --primary-text: #ffffff;
+      --shadow: 0 10px 28px rgba(42, 74, 54, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-gradient);
+      background-attachment: fixed;
+      color: var(--text-main);
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .rules-wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    .rules-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-main);
+      padding: 6px 12px 6px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .brand-link:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent);
+    }
+
+    .brand-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1rem;
+      background: var(--primary-bg);
+      color: #ffffff;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-text strong {
+      font-size: 0.9rem;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-text small {
+      font-size: 0.68rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: var(--btn-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn.primary {
+      background: var(--primary-bg);
+      color: var(--primary-text);
+      border-color: transparent;
+    }
+
+    .btn.primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .theme-btn {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border-radius: 12px;
+      font-size: 1.25rem;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.8rem;
+      line-height: 1.25;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: var(--text-muted);
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    .rules-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 20px 24px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      transition: background 0.3s ease, border-color 0.3s ease;
+    }
+
+    .rules-card h2 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+
+    .rules-card p, .rules-card li {
+      margin: 0;
+      line-height: 1.6;
+      color: var(--text-main);
+    }
+
+    .rules-card ul {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 8px;
+    }
+  </style>
+  <script>
+    (function () {
+      const saved = localStorage.getItem('wmkrix_rules_theme');
+      if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <main class="rules-wrap">
+    <header class="rules-top">
+      <div class="top-left">
+        <a href="index.html" class="btn primary">← Назад в игру</a>
+        <a href="https://wmkrix.github.io/" class="brand-link" title="Перейти на сайт WMKRIX">
+          <span class="brand-badge">W</span>
+          <span class="brand-text">
+            <strong>WMKRIX GAMES</strong>
+            <small>101 ONLINE</small>
+          </span>
+        </a>
+      </div>
+      <button id="theme-toggle" class="btn theme-btn" type="button" aria-label="Переключить тему" title="Переключить тему">☀️</button>
+    </header>
+
+    <h1>Правила игры: 101 (Сто Одно)</h1>
+    <p class="subtitle">Карточная игра колодой в 36 карт для 2–4 игроков. Сбрасывайте карты первым, получайте бонусы за красивый выход и не наберите 102 очка.</p>
+
+    <section class="rules-card">
+      <h2>1. Цель игры и правило 101 очка</h2>
+      <ul>
+        <li>Задача в каждом раунде — первым избавиться от всех карт на руке.</li>
+        <li>Как только один игрок сбрасывает последнюю карту, раунд завершается: победитель может получить отрицательный бонус (списание очков), а остальным начисляются штрафные очки за карты на руке.</li>
+        <li><strong>Обнуление на 101:</strong> если по итогам раунда счёт игрока становится равен ровно <strong>101 очку</strong>, он сгорает до <strong>0</strong>.</li>
+        <li><strong>Выбывание:</strong> игрок, набравший <strong>102 очка и более</strong>, выбывает из партии. Побеждает последний оставшийся за столом участник.</li>
+      </ul>
+    </section>
+
+    <section class="rules-card">
+      <h2>2. Раздача и ход игры</h2>
+      <ul>
+        <li>В игре используется стандартная колода из <strong>36 карт</strong> (от шестёрки до туза).</li>
+        <li>Перед началом матча хост выбирает размер раздачи: по <strong>4 или 5 карт</strong> каждому игроку. В сброс открывается стартовая карта — в начале раунда она не активирует спецэффектов.</li>
+        <li>В свой ход можно сыграть карту, совпадающую с верхней картой сброса по <strong>масти</strong> или по <strong>достоинству</strong> (либо любую <strong>Даму</strong>, кроме режима закрытия восьмёрки).</li>
+        <li>Если подходящей карты нет, игрок берёт 1 карту из колоды: её можно сразу сыграть, если она подходит, или нажать <strong>«Пас»</strong>.</li>
+        <li>Если колода закончилась, сброс (кроме верхней карты) перемешивается и становится новой колодой.</li>
+      </ul>
+    </section>
+
+    <section class="rules-card">
+      <h2>3. Особые карты</h2>
+      <ul>
+        <li><strong>6 (Шестёрка):</strong> следующий игрок берёт <strong>1 карту</strong> из колоды и пропускает ход.</li>
+        <li><strong>7 (Семёрка):</strong> следующий игрок берёт <strong>2 карты</strong> из колоды и пропускает ход.</li>
+        <li><strong>8 (Восьмёрка):</strong> сыгравший её игрок обязан сразу <strong>закрыть восьмёрку</strong> — положить карту той же масти или ещё одну восьмёрку. Если закрыть нечем, он берёт карты из колоды по одной, пока не вытянет подходящую (или пока не кончится колода).</li>
+        <li><strong>Дама:</strong> кладётся на любую карту (кроме незакрытой восьмёрки) и позволяет <strong>заказать любую масть</strong> для следующего хода.</li>
+        <li><strong>Король пик (♠K):</strong> следующий игрок берёт <strong>4 карты</strong> из колоды и пропускает ход.</li>
+        <li><strong>Туз (A):</strong> следующий игрок пропускает ход (без добора карт).</li>
+      </ul>
+    </section>
+
+    <section class="rules-card">
+      <h2>4. Стоимость карт и особые штрафы / бонусы</h2>
+      <ul>
+        <li><strong>Обычные карты (если в руке 2 и более карт):</strong>
+          9 — <strong>0 очков</strong> (но если на руке собрались все <strong>четыре девятки</strong>, начисляется <strong>+1 очко</strong>);
+          Валет — <strong>2 очка</strong>;
+          Дама — <strong>3 очка</strong>;
+          Король — <strong>4 очка</strong>;
+          6, 7, 8, 10 — по номиналу (<strong>6, 7, 8, 10 очков</strong>);
+          Туз — <strong>11 очков</strong>.
+        </li>
+        <li><strong>Штраф за единственную карту:</strong> если на момент окончания раунда у проигравшего осталась ровно <strong>1 карта</strong> — любая Дама (кроме пик) даёт <strong>20 очков</strong>, Дама пик (♠Q) — <strong>40 очков</strong>, Король пик (♠K) — <strong>60 очков</strong>.</li>
+        <li><strong>Бонус за выход (списание очков победителя):</strong> если победитель завершил раунд обычной Дамой (не пик), у него списывается <strong>-20 очков</strong>; Дамой пик (♠Q) — <strong>-40 очков</strong>; Королём пик (♠K) — <strong>-60 очков</strong>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById('theme-toggle');
+
+      function syncIcon() {
+        const isLight = root.getAttribute('data-theme') === 'light';
+        btn.textContent = isLight ? '🌙' : '☀️';
+        btn.title = isLight ? 'Включить тёмную тему' : 'Включить светлую тему';
+      }
+
+      syncIcon();
+
+      btn.addEventListener('click', () => {
+        const isLight = root.getAttribute('data-theme') === 'light';
+        if (isLight) {
+          root.removeAttribute('data-theme');
+          localStorage.setItem('wmkrix_rules_theme', 'dark');
+        } else {
+          root.setAttribute('data-theme', 'light');
+          localStorage.setItem('wmkrix_rules_theme', 'light');
+        }
+        syncIcon();
+      });
+    })();
+  </script>
+</body>
+</html>
