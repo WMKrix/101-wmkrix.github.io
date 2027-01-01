@@ -1,67 +1,34 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#071b18">
-  <title>Сто одно · WMKRIX GAMES</title>
-  <link rel="stylesheet" href="style.css?v=2.1">
-  <script defer src="app.js?v=2.1"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101916">
+  <title>101 — WMKRIX GAMES</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
 </head>
 <body>
-  <header class="bar">
-    <div class="brand"><span class="monogram">W</span><div><b>WMKRIX GAMES</b><small>PRIVATE CARD CLUB</small></div></div>
-    <span id="connection" class="connection" data-status="off">Не подключено</span>
-  </header>
-  <main>
-    <section id="menu" class="panel entry">
-      <p class="eyebrow">PRIVATE CARD CLUB · 02</p>
-      <div class="suits" aria-hidden="true">♠ <span>♥ ♦</span> ♣</div>
-      <h1>Сто одно<span class="gold">.</span></h1>
-      <p class="muted">Один стол. Свои люди. Настоящая игра.</p>
-      <label for="nickname">Ваш никнейм</label>
-      <input id="nickname" maxlength="24" placeholder="Картёжник" autocomplete="nickname">
-      <button id="create" class="primary">Создать комнату ↗</button>
-      <div class="separator">или присоединиться</div>
-      <form id="joinForm">
-        <label for="roomInput">Код комнаты</label>
-        <div class="inline"><input id="roomInput" maxlength="4" placeholder="XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button id="join" type="submit">Войти →</button></div>
-      </form>
-      <p class="fine">2–4 игрока · 36 карт · Без регистрации · v2.1</p>
-    </section>
-    <section id="lobby" class="panel lobby" hidden>
-      <div class="section-head"><div><p class="eyebrow">PRIVATE ROOM</p><h2>Комната ожидания</h2></div><button data-leave class="icon-btn" aria-label="Выйти">×</button></div>
-      <div class="invite"><span class="eyebrow">КОД КОМНАТЫ</span><strong id="roomCode">----</strong><button id="copy">⧉ Скопировать ссылку-приглашение</button></div>
-      <div class="section-head"><h3>Игроки</h3><span id="playerCount" class="muted">0 / 4</span></div>
-      <ul id="players" class="roster"></ul>
-      <h3>Настройки партии</h3>
-      <label for="startCards">Карт при раздаче</label>
-      <select id="startCards" disabled><option value="4">4 карты</option><option value="5">5 карт</option></select>
-      <button id="start" class="primary" disabled>Начать игру →</button>
-      <p id="lobbyHint" class="fine" aria-live="polite"></p>
-    </section>
-    <section id="game" class="game" hidden>
-      <div class="section-head game-head"><div><p class="eyebrow">WMKRIX TABLE · <span id="tableCode"></span></p><h2 id="roundTitle">Раунд 1</h2></div><button data-leave class="icon-btn" aria-label="Выйти">×</button></div>
-      <div class="scoreboard panel"><div class="section-head"><h3>Табло счёта</h3><span class="fine">Лимит 101</span></div><div id="scoreRows" class="score-rows"></div></div>
-      <div class="felt">
-        <div class="watermark" aria-hidden="true">WMKRIX GAMES<small>PRIVATE CARD CLUB</small></div>
-        <div id="turnLabel" class="turn-label" aria-live="polite"></div>
-        <div id="opponents" class="opponents"></div>
-        <div class="table-center">
-          <div class="pile"><button id="deck" class="card back" aria-label="Взять карту"><span>W</span></button><small id="deckCount">Колода</small></div>
-          <div class="pile"><div id="discard" class="discard" aria-label="Верхняя карта"></div><small id="discardCount">Сброс</small></div>
-        </div>
-        <div id="orderedSuit" class="ordered" hidden></div>
-        <div id="suitPicker" class="suit-picker" hidden><p>Закажите масть</p><div><button data-suit="S">♠ Пики</button><button data-suit="H" class="red">♥ Черви</button><button data-suit="D" class="red">♦ Бубны</button><button data-suit="C">♣ Трефы</button></div></div>
-        <p id="tableHint" class="table-hint" aria-live="polite"></p>
-      </div>
-      <div class="hand-panel panel"><div class="section-head"><h3>Ваша рука <span id="handCount" class="muted"></span></h3><button id="pass" hidden>Пас →</button></div><div id="hand" class="hand"></div><p id="handHint" class="fine"></p></div>
-      <button id="forfeit" hidden>Исключить отключённых игроков</button>
-    </section>
-  </main>
-  <footer>WMKRIX GAMES <span>✦</span> PLAY WITH FRIENDS</footer>
-  <div id="toast" class="toast" role="status" hidden></div>
-  <dialog id="result" class="panel result"><p id="resultKicker" class="eyebrow"></p><div class="result-star">✦</div><h2 id="resultTitle"></h2><p id="resultText" class="muted"></p><div id="resultRows" class="score-rows"></div><p id="resultNotice" class="gold" aria-live="polite"></p><button id="next" class="primary"></button><button data-leave>Выйти из комнаты</button></dialog>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"850354c52aa4489fbe2aab7efa2c1124","spa":2}' crossorigin="anonymous"></script>
-</body>
-</html>
+<header class="topbar"><a class="brand" href="./" aria-label="WMKRIX GAMES"><span class="brand-mark">♠</span><span>WMKRIX <b>GAMES</b><small> CARD CLUB / 101</small></span></a><div class="header-actions"><button id="rulesBtn" class="quiet">? Правила</button><button id="vipBtn" class="vip">🔑 Ввести код</button></div></header>
+<main>
+<section id="lobby" class="lobby glass">
+  <div class="hero"><span class="eyebrow">КАРТОЧНЫЙ КЛУБ • 2–4 ИГРОКА</span><h1>Сто <em>одно.</em></h1><p>Сбрасывай карты, переводи штрафы и останься последним за столом.</p><div class="hero-cards" aria-hidden="true"><span>Q<small>♠</small></span><span>7<small>♥</small></span><span>A<small>♣</small></span></div></div>
+  <div class="setup"><label for="nick">Твой никнейм</label><input id="nick" maxlength="24" autocomplete="nickname" placeholder="Игрок"><div class="tabs" role="group" aria-label="Режим"><button id="botTab" class="selected" aria-pressed="true">Игра с ботами</button><button id="onlineTab" aria-pressed="false">Онлайн-игра</button></div>
+  <div id="botSetup"><label for="botCount">Соперники</label><select id="botCount"><option value="1">1 бот · дуэль</option><option value="2" selected>2 бота · трио</option><option value="3">3 бота · полный стол</option></select><label>Сложность</label><div class="difficulty" id="difficulty"><button data-level="easy">Легкий</button><button data-level="medium" class="selected">Средний</button><button data-level="hard">Сложный 🔒</button></div><button id="startSolo" class="primary wide">Играть <span>→</span></button></div>
+  <div id="onlineSetup" hidden><button id="createRoom" class="primary wide">Создать комнату <span>+</span></button><div class="or">или войти по коду</div><div class="join"><input id="roomCode" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Код комнаты"><button id="joinRoom">Войти</button></div></div><p id="lobbyStatus" class="status" role="status"></p></div>
+</section>
+<section id="room" class="glass room" hidden><div class="room-head"><div><span class="eyebrow">ОНЛАЙН / КОМНАТА</span><h2 id="roomTitle">0000</h2><p id="roomStatus" class="status" role="status"></p></div><button id="copyRoom">Копировать ссылку</button></div><div id="roomSeats" class="seats"></div><div class="room-bottom"><button id="leaveRoom" class="quiet">← В лобби</button><button id="startOnline" class="primary" hidden>Начать игру</button></div></section>
+<section id="game" hidden>
+ <div class="gamebar"><div><span id="gameMode" class="eyebrow"></span><h2 id="roundTitle">Раунд 1</h2></div><div class="game-actions"><button id="gameInvite" hidden>Ссылка</button><button id="exitGame" class="quiet">Выйти</button></div></div>
+ <div class="game-layout"><aside class="glass scoreboard"><div class="panel-title">Таблица счета <span>до 101</span></div><div id="scores"></div><div id="networkStatus" class="status"></div><div class="feed-title">Последние события</div><div id="feed" aria-live="polite"></div></aside>
+ <div class="table-wrap"><div class="felt" id="felt"><div class="watermark">WMKRIX<br>GAMES</div><div id="opponents" class="opponents"></div><div class="center"><div id="activeSuit" class="suit-label"></div><div class="piles"><button id="drawDeck" class="deck-button" aria-label="Взять карту"><span class="card back">♠<small>101</small></span><span id="deckCount" class="pile-count"></span></button><div id="discardPile" class="discard-pile"></div></div><div id="turnHint" class="turn-hint" role="status"></div></div><div id="effectLabel" class="effect-label" hidden></div></div>
+ <div class="hand-panel glass"><div class="hand-heading"><div><strong id="handName">Твоя рука</strong><span id="handCount"></span></div><div class="hand-actions"><button id="declareBtn" class="declare">101!</button><button id="passBtn" class="primary">Взять</button></div></div><div id="hand" class="hand" aria-label="Твои карты"></div></div></div></div>
+</section>
+</main>
+<footer>WMKRIX GAMES <span>◆</span> 101 / CARD CLUB</footer>
+<dialog id="vipDialog" class="glass"><form id="vipForm"><button type="button" class="close" data-close="vipDialog" aria-label="Закрыть">×</button><span class="eyebrow">PRIVATE ACCESS</span><h2>👑 VIP-боты</h2><p>Введи секретный код, чтобы открыть сложность и добавление ботов в онлайн-комнаты.</p><label for="vipInput">Секретный код</label><input id="vipInput" type="password" required autocomplete="off"><p id="vipStatus" class="status" role="status"></p><button class="primary wide" type="submit">Активировать</button></form></dialog>
+<dialog id="rulesDialog" class="glass"><button class="close" data-close="rulesDialog" aria-label="Закрыть">×</button><h2>Правила 101</h2><p>36 карт, 2–4 игрока, по 4 карты. Клади карту той же масти или достоинства, либо Даму. Если нет хода — возьми одну карту и сыграй ее или пасуй.</p><div class="rule-grid"><b>6 / 7</b><span>+1 / +2 и пропуск; перевод таким же достоинством.</span><b>8</b><span>Еще один ход; надо покрыть восьмерку, если нет карты — тяни.</span><b>Q</b><span>Любая масть, кроме активного штрафа; заказ масти.</span><b>♠K</b><span>+4 и пропуск, без перевода.</span><b>A</b><span>Пропуск, можно перевести Тузом.</span></div><p>Очки: 6–10 по номиналу, J=2, Q=3, K=4, A=11. Одна Q=20 (♠Q=40); ♠K=40, одна ♠K=60. Финиш Дамой: проигравшим +20 (♠Q +40). Ровно 101 → 0, 102+ → выбывание. Последний оставшийся побеждает.</p><p>При одной карте объявление «101» происходит автоматически. При одновременном выбывании всех оставшихся соперников победитель раунда выигрывает турнир.</p><button class="primary wide" data-close="rulesDialog">Понятно</button></dialog>
+<dialog id="suitDialog" class="glass"><button class="close" data-close="suitDialog" aria-label="Отмена">×</button><h2>Заказать масть</h2><p>Выбери масть для следующего хода.</p><div id="suitChoices" class="suit-choices"><button data-suit="S">♠</button><button data-suit="H" class="red">♥</button><button data-suit="C">♣</button><button data-suit="D" class="red">♦</button></div></dialog>
+<dialog id="resultDialog" class="glass"><h2 id="resultTitle"></h2><p id="resultText"></p><div id="resultScores"></div><button id="nextRound" class="primary wide">Следующий раунд</button><button id="resultExit" class="quiet wide">Выйти в лобби</button></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</body></html>
